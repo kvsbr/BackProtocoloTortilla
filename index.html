@@ -249,7 +249,7 @@
         // Initialize Lucide Icons
         lucide.createIcons();
 
-        // Exit Intent Logic
+        // --- 1. EXIT INTENT POPUP (Desktop Mouseleave & Visibility) ---
         const exitModal = document.getElementById('exitModal');
         let modalShown = false;
 
@@ -264,43 +264,75 @@
             }
         };
 
-        // 1. DESKTOP: Trigger on mouse leaving viewport (hacia arriba)
+        // Trigger on mouse leaving viewport (Desktop)
         document.addEventListener('mouseleave', (e) => {
             if (e.clientY < 0) {
                 showModal();
             }
         });
-
-        // 2. BACK BUTTON REDIRECT (Back Redirect)
-        // Se debe activar con una interacción del usuario para que el navegador lo permita
-        let historyTrapActive = false;
-
-        const initHistoryTrap = () => {
-            if (historyTrapActive) return;
-            
-            // Empurramos um estado no histórico. Quando o usuário clicar em "Voltar", 
-            // ele cairá no evento onpopstate em vez de sair da página.
-            window.history.pushState({ page: 1 }, "", window.location.href);
-            historyTrapActive = true;
-        };
-
-        // Activamos la trampa al primer toque o clic en cualquier parte del sitio
-        document.addEventListener('click', initHistoryTrap, { once: true });
-        document.addEventListener('touchstart', initHistoryTrap, { once: true });
-        document.addEventListener('scroll', initHistoryTrap, { once: true });
-
-        // Cuando el usuario presiona "Atrás", redirigimos al link específico
-        window.onpopstate = function (event) {
-            window.location.href = 'http://seguirhinchada.sanarconsabor.site/';
-        };
-
-        // 3. VISIBILITY CHANGE: Si cambia de pestaña o minimiza (útil para móviles)
+        
+        // Visibility Change (Mobile tab switching)
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) {
-                // El usuario cambió de pestaña o minimizó -> Mostramos el modal para cuando vuelva
                 showModal();
             }
         });
+
+        // --- 2. BACK REDIRECT (Mobile & Desktop) ---
+        // Adaptado para garantir funcionamento no Mobile
+        (function() {
+            let backRedirectExecuted = false;
+
+            function pushHistoryState() {
+                // Empurra o estado atual para o histórico
+                history.pushState(null, document.title, window.location.href);
+            }
+
+            // Tenta adicionar ao histórico imediatamente
+            pushHistoryState();
+
+            // Adiciona listener para o botão voltar
+            window.addEventListener('popstate', function (event) {
+                if (!backRedirectExecuted) {
+                    backRedirectExecuted = true; // Previne loops
+
+                    // Preserva os parâmetros da URL (UTMs, src, etc)
+                    const currentParams = new URLSearchParams(window.location.search);
+                    const newParams = new URLSearchParams();
+
+                    // Copia parâmetros existentes
+                    for (const [key, value] of currentParams.entries()) {
+                        if (key !== 'src') {
+                            newParams.set(key, value);
+                        }
+                    }
+
+                    // Lógica para rastreamento de origem (src)
+                    const currentSrc = currentParams.get('src');
+                    if (currentSrc) {
+                        newParams.set('src', `${currentSrc},backredirect`);
+                    } else {
+                        newParams.set('src', 'backredirect');
+                    }
+
+                    // URL de destino configurada para o seu link
+                    const baseUrl = 'http://seguirhinchada.sanarconsabor.site/';
+                    // Verifica se precisa de ? ou &
+                    const separator = baseUrl.includes('?') ? '&' : '?';
+                    
+                    const redirectUrl = baseUrl + separator + newParams.toString();
+                    
+                    window.location.href = redirectUrl;
+                }
+            });
+
+            // IMPORTANTE: Reforça o pushState na primeira interação do usuário
+            // Adicionado 'touchstart' e 'scroll' além do 'click' para garantir a captura no mobile
+            const interactions = ['click', 'touchstart', 'scroll'];
+            interactions.forEach(evt => {
+                document.addEventListener(evt, pushHistoryState, { once: true });
+            });
+        })();
     </script>
 </body>
 </html>
